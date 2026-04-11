@@ -230,4 +230,9 @@ export const getProfile = async () => {
   return response.data;
 };
 
+export const askChatbot = async (messages) => {
+  const response = await api.post("/chatbot/ask", { messages });
+  return response.data;
+};
+
 export default api;

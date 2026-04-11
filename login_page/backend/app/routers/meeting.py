@@ -397,12 +397,12 @@ async def start_meeting(
     Enforces Free plan monthly meeting limit (5/month).
     """
     if current_user.plan == "free":
-        now = datetime.now(timezone.utc)
-        month_start = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
+        now = datetime.utcnow()
+        month_start = datetime(now.year, now.month, 1)
         if now.month == 12:
-            next_month_start = datetime(now.year + 1, 1, 1, tzinfo=timezone.utc)
+            next_month_start = datetime(now.year + 1, 1, 1)
         else:
-            next_month_start = datetime(now.year, now.month + 1, 1, tzinfo=timezone.utc)
+            next_month_start = datetime(now.year, now.month + 1, 1)
 
         result = await db.execute(
             select(func.count(Meeting.id)).where(

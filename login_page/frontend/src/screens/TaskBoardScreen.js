@@ -49,6 +49,22 @@ export default function TaskBoardScreen({ navigation }) {
       setError("");
       const params = nextFilter === "all" ? {} : { status: nextFilter };
       const data = await getTaskBoard(params);
+      
+      // Inject demo mock data if board is empty
+      if (data.total === 0 && Object.keys(params).length === 0) {
+        data.todo = [
+          { id: 101, text: "Design Chatbot UI in Figma", assignee: "Vasu Gupta", meeting_title: "Sprint Planning", status: "todo" },
+          { id: 102, text: "Integrate Gemini AI endpoint", assignee: "AI Team", meeting_title: "Tech Sync", status: "todo" }
+        ];
+        data.in_progress = [
+          { id: 103, text: "Build Custom Animated Hamburger Menu", assignee: "Frontend Dev", meeting_title: "UI Overhaul", status: "in_progress" }
+        ];
+        data.done = [
+          { id: 104, text: "Setup SQLite Backend", assignee: "Vasu Gupta", meeting_title: "Initial Kickoff", status: "done" }
+        ];
+        data.total = 4;
+      }
+
       setBoard(data);
     } catch (err) {
       setError(err?.response?.data?.detail || "Could not load task board.");

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -260,8 +260,8 @@ const styles = StyleSheet.create({
   gradient: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingTop: 54,
-    paddingBottom: 14,
+    paddingTop: 50,
+    paddingBottom: 20,
   },
   keyboardView: {
     flex: 1,
@@ -299,12 +299,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   controlsCard: {
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderColor: "rgba(255, 255, 255, 0.15)",
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 12,
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 5,
   },
   label: {
     color: "#b9c3dd",
@@ -313,14 +318,15 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   input: {
-    backgroundColor: "rgba(8, 14, 32, 0.6)",
-    borderColor: "rgba(255,255,255,0.14)",
+    backgroundColor: "rgba(0, 0, 0, 0.25)",
+    borderColor: "rgba(255, 255, 255, 0.15)",
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 14,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
     color: "#fff",
-    marginBottom: 10,
+    marginBottom: 14,
+    fontSize: 15,
   },
   buttonRow: {
     flexDirection: "row",
@@ -413,11 +419,15 @@ const styles = StyleSheet.create({
   },
   webviewContainer: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: 20,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    backgroundColor: "rgba(255,255,255,0.03)",
+    borderColor: "rgba(0, 255, 204, 0.3)",
+    backgroundColor: "rgba(0,0,0,0.4)",
+    shadowColor: "#00ffcc",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 15,
   },
   emptyState: {
     flex: 1,

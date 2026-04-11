@@ -14,8 +14,13 @@ class Settings(BaseSettings):
     DB_SCHEMA: str = os.getenv("DB_SCHEMA", "public")
     JWT_SECRET: str = "change-this-to-a-secure-random-string"
     JWT_ALGORITHM: str = "HS256"
-    JWT_ACCESS_EXPIRY_MINUTES: int = 60
+    JWT_EXPIRY_HOURS: int = int(os.getenv("JWT_EXPIRY_HOURS", "24"))
+    JWT_ACCESS_EXPIRY_MINUTES: int = int(
+        os.getenv("JWT_ACCESS_EXPIRY_MINUTES", str(JWT_EXPIRY_HOURS * 60))
+    )
     JWT_REFRESH_EXPIRY_DAYS: int = 30
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-1.5-flash"
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     GOOGLE_REDIRECT_URI: str = ""

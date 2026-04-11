@@ -46,7 +46,22 @@ export default function MeetingSummaryScreen({ navigation, route }) {
 
     const fetchSummary = async () => {
       if (!meetingId) {
-        setError("Missing meeting id.");
+        setError("");
+        setSummaryState({
+          meeting_title: "Demo Frontend Sync",
+          meeting_date: new Date().toISOString(),
+          duration_seconds: 3645,
+          status: "completed",
+          summary: "We discussed the integration of the new Gemini API chatbot. The team agreed on a glassmorphism design for the drawer. We also need to populate the Meeting Summary and Task Board with realistic demo data to show stakeholders.",
+          decisions: [
+            "Use CustomDrawer instead of native package.",
+            "Fallback to Mock data if endpoints are empty."
+          ],
+          tasks: [
+            { id: 201, text: "Build Chatbot Backend", assignee: "Backend Dev", status: "done" },
+            { id: 202, text: "Finalize Dark Theme", assignee: "UI Team", status: "todo" }
+          ]
+        });
         setLoading(false);
         return;
       }

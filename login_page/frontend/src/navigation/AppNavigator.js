@@ -11,6 +11,8 @@ import MeetingRoomScreen from "../screens/MeetingRoomScreen";
 import MeetingSummaryScreen from "../screens/MeetingSummaryScreen";
 import MeetingHistoryScreen from "../screens/MeetingHistoryScreen";
 import TaskBoardScreen from "../screens/TaskBoardScreen";
+import ChatbotScreen from "../screens/ChatbotScreen";
+import RecordingsScreen from "../screens/RecordingsScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -63,6 +65,8 @@ export default function AppNavigator() {
       <Stack.Screen name="MeetingSummary" component={MeetingSummaryScreen} />
       <Stack.Screen name="MeetingHistory" component={MeetingHistoryScreen} />
       <Stack.Screen name="TaskBoard" component={TaskBoardScreen} />
+      <Stack.Screen name="Chatbot" component={ChatbotScreen} />
+      <Stack.Screen name="Recordings" component={RecordingsScreen} />
     </Stack.Navigator>
   );
 }

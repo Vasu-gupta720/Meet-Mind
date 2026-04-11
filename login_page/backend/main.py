@@ -7,6 +7,7 @@ from pathlib import Path
 from app.database import create_tables
 from app.routers.auth import router as auth_router
 from app.routers.meeting import router as meeting_router
+from app.routers.chatbot import router as chatbot_router
 from app.config import get_settings
 
 settings = get_settings()
@@ -38,6 +39,7 @@ app.add_middleware(
 # Mount routers
 app.include_router(auth_router)
 app.include_router(meeting_router)
+app.include_router(chatbot_router)
 
 # Serve the browser meeting-room client from /meeting
 meeting_room_path = Path(__file__).resolve().parents[2] / "meeting_room"
