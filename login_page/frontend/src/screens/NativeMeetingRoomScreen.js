@@ -13,7 +13,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { BASE_URL } from "../services/api";
 
 let RTCPeerConnection, RTCIceCandidate, RTCSessionDescription, RTCView, mediaDevices, MediaStream;
-let hasNativeWebRTC = false;
 
 try {
   const webrtc = require("react-native-webrtc");
@@ -23,9 +22,8 @@ try {
   RTCView = webrtc.RTCView;
   mediaDevices = webrtc.mediaDevices;
   MediaStream = webrtc.MediaStream;
-  hasNativeWebRTC = true;
 } catch (error) {
-  console.log("WebRTC module not available in Expo Go");
+  // WebRTC not available in this build (e.g., Expo Go)
 }
 
 const rtcConfig = {
@@ -57,68 +55,18 @@ export default function NativeMeetingRoomScreen({ roomId, name, token, onLeave }
 
   const roomLabel = useMemo(() => roomId || "room-default", [roomId]);
 
-  // Show dev build screen if WebRTC not available
-  if (!hasNativeWebRTC) {
-    return (
-      <LinearGradient colors={["#1e3c72", "#0a192f"]} style={styles.devBuildScreen}>
-        <View style={styles.devBuildContent}>
-          <Text style={styles.devBuildTitle}>Development Build Required</Text>
-          <Text style={styles.devBuildSubtitle}>
-            Expo Go cannot run the native WebRTC module needed for video and audio calls.
-          </Text>
-
-          <View style={styles.instructionBox}>
-            <Text style={styles.instructionHeader}>How to Get Video/Audio Working:</Text>
-
-            <View style={styles.stepBox}>
-              <Text style={styles.stepNumber}>1</Text>
-              <Text style={styles.stepText}>Open terminal and run:</Text>
-            </View>
-            <View style={styles.codeBox}>
-              <Text style={styles.codeText}>eas build --platform android --profile preview</Text>
-            </View>
-
-            <View style={styles.stepBox}>
-              <Text style={styles.stepNumber}>2</Text>
-              <Text style={styles.stepText}>Wait 5-10 minutes for build completion</Text>
-            </View>
-
-            <View style={styles.stepBox}>
-              <Text style={styles.stepNumber}>3</Text>
-              <Text style={styles.stepText}>Scan QR code with your Android phone</Text>
-            </View>
-
-            <View style={styles.stepBox}>
-              <Text style={styles.stepNumber}>4</Text>
-              <Text style={styles.stepText}>Install dev app and test video/audio</Text>
-            </View>
-
-            <Text style={styles.alternativeText}>
-              🌐 Alternative: Test on web at http://localhost:8000/meeting
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.devBuildButton}
-            onPress={() => (onLeave ? onLeave() : null)}
-          >
-            <Ionicons name="arrow-back" size={18} color="#fff" />
-            <Text style={styles.devBuildButtonText}>Go Back</Text>
-          </TouchableOpacity>
-        </View>
-      </LinearGradient>
-    );
-  }
-
-  // Original component logic for when WebRTC IS available
   useEffect(() => {
     let cancelled = false;
 
     const connect = async () => {
       try {
+        if (!mediaDevices) {
+          setStatus("Dev Build Required");
+          return;
+        }
         setStatus("Requesting camera and microphone...");
         const localStream = await mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true },
+          audio: true,
           video: {
             facingMode: "user",
             frameRate: 24,
@@ -147,13 +95,12 @@ export default function NativeMeetingRoomScreen({ roomId, name, token, onLeave }
           if (payload.type === "room_state") {
             setSelf(payload.self);
             const nextParticipants = payload.participants || [];
-            participantsRef.current = new Map(nextParticipants.map((p) => [p.id, p]));
+            participantsRef.current = new Map(nextParticipants.map((participant) => [participant.id, participant]));
             setParticipants(nextParticipants);
             setStatus(`In room ${payload.roomId}`);
-            appendMessage("System", `Room state: ${nextParticipants.length} other users`);
 
             for (const participant of nextParticipants) {
-              await createOffer(participant.id, participant.name, localStream);
+              await createOffer(participant.id, participant.name, socket, localStream);
             }
           }
 
@@ -165,7 +112,7 @@ export default function NativeMeetingRoomScreen({ roomId, name, token, onLeave }
               setParticipants(nextParticipants);
             }
             appendMessage("System", `${payload.participant.name} joined.`);
-            await createOffer(payload.participant.id, payload.participant.name, localStream);
+            await createOffer(payload.participant.id, payload.participant.name, socket, localStream);
           }
 
           if (payload.type === "participant_left") {
@@ -176,7 +123,7 @@ export default function NativeMeetingRoomScreen({ roomId, name, token, onLeave }
           }
 
           if (payload.type === "signal") {
-            await handleSignal(payload.from, payload.signal, localStream);
+            await handleSignal(payload.from, payload.signal, socket, localStream);
           }
 
           if (payload.type === "chat") {
@@ -184,17 +131,24 @@ export default function NativeMeetingRoomScreen({ roomId, name, token, onLeave }
           }
         };
 
-        socket.onerror = (err) => {
+        socket.onerror = () => {
           setStatus("Connection error");
-          appendMessage("System", "WebSocket error");
         };
 
         socket.onclose = () => {
           setStatus("Disconnected");
         };
       } catch (error) {
-        setStatus("Camera/Mic Error");
-        appendMessage("System", error.message || "Failed to access camera/microphone");
+        if (!mediaDevices) {
+          setStatus("Dev Build Required");
+          return;
+        }
+        setStatus("Could not start native call");
+        Alert.alert(
+          "Native WebRTC required",
+          "This mobile call screen needs a development build. Expo Go cannot run the native WebRTC module."
+        );
+        if (onLeave) onLeave();
       }
     };
 
@@ -244,56 +198,49 @@ export default function NativeMeetingRoomScreen({ roomId, name, token, onLeave }
     return peersRef.current.get(remoteId);
   };
 
-  const createOffer = async (remoteId, remoteName, localStream) => {
-    try {
-      const peer = createPeer(remoteId, remoteName, localStream);
-      const offer = await peer.peerConnection.createOffer();
-      await peer.peerConnection.setLocalDescription(offer);
+  const createOffer = async (remoteId, remoteName, socket, localStream) => {
+    const peer = createPeer(remoteId, remoteName, localStream);
+    const offer = await peer.peerConnection.createOffer();
+    await peer.peerConnection.setLocalDescription(offer);
 
-      safeSend({
+    socket.send(
+      JSON.stringify({
         type: "signal",
         target: remoteId,
         signal: { type: "offer", sdp: offer },
-      });
-      appendMessage("System", `Sent offer to ${remoteName}`);
-    } catch (err) {
-      appendMessage("System", `Error creating offer: ${err.message}`);
-    }
+      })
+    );
   };
 
-  const handleSignal = async (sender, signal, localStream) => {
-    try {
-      const remoteId = sender.id;
-      const remoteName = sender.name;
-      const peer = createPeer(remoteId, remoteName, localStream);
+  const handleSignal = async (sender, signal, socket, localStream) => {
+    const remoteId = sender.id;
+    const remoteName = sender.name;
+    const peer = createPeer(remoteId, remoteName, localStream);
 
-      if (signal.type === "offer") {
-        await peer.peerConnection.setRemoteDescription(new RTCSessionDescription(signal.sdp));
-        const answer = await peer.peerConnection.createAnswer();
-        await peer.peerConnection.setLocalDescription(answer);
+    if (signal.type === "offer") {
+      await peer.peerConnection.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+      const answer = await peer.peerConnection.createAnswer();
+      await peer.peerConnection.setLocalDescription(answer);
 
-        safeSend({
+      socket.send(
+        JSON.stringify({
           type: "signal",
           target: remoteId,
           signal: { type: "answer", sdp: answer },
-        });
-        appendMessage("System", `Sent answer to ${remoteName}`);
-      }
+        })
+      );
+    }
 
-      if (signal.type === "answer") {
-        await peer.peerConnection.setRemoteDescription(new RTCSessionDescription(signal.sdp));
-        appendMessage("System", `Got answer from ${remoteName}`);
-      }
+    if (signal.type === "answer") {
+      await peer.peerConnection.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+    }
 
-      if (signal.type === "ice" && signal.candidate) {
-        try {
-          await peer.peerConnection.addIceCandidate(new RTCIceCandidate(signal.candidate));
-        } catch (err) {
-          // ICE candidate may arrive before description is applied
-        }
+    if (signal.type === "ice" && signal.candidate) {
+      try {
+        await peer.peerConnection.addIceCandidate(new RTCIceCandidate(signal.candidate));
+      } catch {
+        // ICE candidate can arrive before the description is fully applied.
       }
-    } catch (err) {
-      appendMessage("System", `Signal error: ${err.message}`);
     }
   };
 
@@ -382,13 +329,13 @@ export default function NativeMeetingRoomScreen({ roomId, name, token, onLeave }
 
       <View style={styles.panel}>
         <Text style={styles.panelTitle}>Participants</Text>
-        <ScrollView horizontal contentContainerStyle={styles.participantRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.participantRow}>
           <View style={styles.participantPill}>
             <Text style={styles.participantText}>{self?.name || name || "You"}</Text>
           </View>
-          {participants.map((p) => (
-            <View style={styles.participantPill} key={p.id}>
-              <Text style={styles.participantText}>{p.name}</Text>
+          {participants.map((participant) => (
+            <View style={styles.participantPill} key={participant.id}>
+              <Text style={styles.participantText}>{participant.name}</Text>
             </View>
           ))}
         </ScrollView>
@@ -396,10 +343,10 @@ export default function NativeMeetingRoomScreen({ roomId, name, token, onLeave }
 
       <View style={styles.chatPanel}>
         <ScrollView style={styles.chatList}>
-          {messages.map((msg) => (
-            <View key={msg.id} style={styles.chatBubble}>
-              <Text style={styles.chatSender}>{msg.sender}</Text>
-              <Text style={styles.chatText}>{msg.text}</Text>
+          {messages.map((message) => (
+            <View key={message.id} style={styles.chatBubble}>
+              <Text style={styles.chatSender}>{message.sender}</Text>
+              <Text style={styles.chatText}>{message.text}</Text>
             </View>
           ))}
         </ScrollView>
@@ -439,108 +386,6 @@ const styles = StyleSheet.create({
   callShell: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.15)",
-  },
-  devBuildScreen: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 20,
-  },
-  devBuildContent: {
-    alignItems: "center",
-  },
-  devBuildTitle: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#fff",
-    marginBottom: 12,
-    textAlign: "center",
-  },
-  devBuildSubtitle: {
-    fontSize: 16,
-    color: "#b0b8d4",
-    marginBottom: 24,
-    textAlign: "center",
-    lineHeight: 24,
-  },
-  instructionBox: {
-    backgroundColor: "rgba(255,255,255,0.08)",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    padding: 16,
-    marginBottom: 24,
-    width: "100%",
-  },
-  instructionHeader: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#82f0dc",
-    marginBottom: 14,
-  },
-  stepBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 12,
-    gap: 10,
-  },
-  stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#e94560",
-    color: "#fff",
-    fontWeight: "800",
-    textAlign: "center",
-    lineHeight: 28,
-    fontSize: 14,
-  },
-  stepText: {
-    color: "#e8fbfb",
-    fontSize: 14,
-    flex: 1,
-    paddingTop: 4,
-    lineHeight: 20,
-  },
-  codeBox: {
-    backgroundColor: "rgba(0,0,0,0.3)",
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 14,
-    borderLeftWidth: 3,
-    borderLeftColor: "#82f0dc",
-  },
-  codeText: {
-    color: "#82f0dc",
-    fontSize: 13,
-    fontFamily: "Courier New",
-    fontWeight: "600",
-  },
-  alternativeText: {
-    color: "#a0a8c4",
-    fontSize: 13,
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.1)",
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  devBuildButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
-  },
-  devBuildButtonText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 14,
   },
   statusRow: {
     marginBottom: 10,
