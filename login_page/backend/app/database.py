@@ -42,7 +42,9 @@ async def get_db():
     async with AsyncSessionLocal() as session:
         try:
             yield session
-            await session.commit()
+            # Only commit if not already committed by the endpoint
+            if session.is_active:
+                await session.commit()
         except Exception:
             await session.rollback()
             raise

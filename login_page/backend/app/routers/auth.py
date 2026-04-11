@@ -48,8 +48,9 @@ async def signup(data: SignupRequest, db: AsyncSession = Depends(get_db)):
         plan="free",
     )
     db.add(new_user)
-    await db.flush()
+    await db.flush()  # Flush to get the ID
     await db.refresh(new_user)
+    await db.commit()  # Explicitly commit the transaction
 
     # Generate tokens
     access_token = create_access_token(new_user.id, new_user.email)
